@@ -3,121 +3,78 @@ import yfinance as yf
 import pandas as pd
 from streamlit_lightweight_charts import renderLightweightCharts
 
-# --- Sayfa Yapılandırması ---
-st.set_page_config(page_title="Yahoo Finance + Lightweight Charts", layout="wide")
-st.title("📈 BTC-USD Canlı Mum Grafiği")
-st.caption("Veri kaynağı: Yahoo Finance | Grafik: TradingView Lightweight Charts")
+st.set_page_config(page_title="BIST & Kripto Canlı Grafik", layout="wide")
+st.title("📈 Canlı Mum Grafiği")
 
-# --- Veri Çekme Fonksiyonu ---
-@st.cache_data(ttl=60)  # Veriyi 60 saniye önbelleğe al
-def fetch_ohlcv(symbol="BTC-USD", interval="1h", period="1mo"):
-    # Yahoo Finance'den veri çek (coğrafi kısıtlama yok)
+# BIST hisse listesi (ihtiyaca göre genişletilebilir)
+BIST_HISSELERI = {
+    "THYAO.IS": "Türk Hava Yolları",
+    "TUPRS.IS": "Tüpraş",
+    "ASELS.IS": "Aselsan",
+    "SISE.IS": "Şişe Cam",
+    "EREGL.IS": "Ereğli Demir Çelik",
+    "GARAN.IS": "Garanti BBVA",
+    "AKBNK.IS": "Akbank",
+    "YKBNK.IS": "Yapı Kredi",
+    "ISCTR.IS": "İş Bankası (C)",
+    "BIMAS.IS": "BİM Birleşik Mağazalar",
+    "SASA.IS": "Sasa Polyester",
+    "HEKTS.IS": "Hektaş",
+    "PETKM.IS": "Petkim",
+    "PGSUS.IS": "Pegasus",
+    "TAVHL.IS": "TAV Havalimanları",
+    "TCELL.IS": "Turkcell",
+    "TTKOM.IS": "Türk Telekom",
+    "KOZAL.IS": "Koza Altın",
+    "KOZAA.IS": "Koza Anadolu Metal",
+    "BTC-USD": "Bitcoin (USD)",
+}
+
+# Kenar çubuğunda seçim
+secili_sembol = st.sidebar.selectbox(
+    "Hisse / Varlık Seçin",
+    options=list(BIST_HISSELERI.keys()),
+    format_func=lambda x: f"{BIST_HISSELERI[x]} ({x})"
+)
+
+@st.cache_data(ttl=60)
+def fetch_ohlcv(symbol, interval="1h", period="1mo"):
     ticker = yf.Ticker(symbol)
     df = ticker.history(period=period, interval=interval)
-    
     if df.empty:
         return pd.DataFrame()
-    
-    # Sütun isimlerini standartlaştır
     df = df.reset_index()
-    df.rename(columns={
-        'Datetime': 'time',
-        'Date': 'time',
-        'Open': 'open',
-        'High': 'high',
-        'Low': 'low',
-        'Close': 'close',
-        'Volume': 'volume'
-    }, inplace=True)
-    
-    # Zaman damgasını saniye cinsine çevir (Lightweight Charts saniye bekler)
+    df.rename(columns={'Datetime':'time','Date':'time','Open':'open','High':'high','Low':'low','Close':'close','Volume':'volume'}, inplace=True)
     df['time'] = df['time'].astype('int64') // 10**9
-    
     return df
 
-# --- Grafik Çizim Fonksiyonu ---
 def draw_chart(df):
-    candles = []
-    volumes = []
-    
-    for _, row in df.iterrows():
-        candles.append({
-            "time": int(row["time"]),
-            "open": float(row["open"]),
-            "high": float(row["high"]),
-            "low": float(row["low"]),
-            "close": float(row["close"]),
-        })
-        volumes.append({
-            "time": int(row["time"]),
-            "value": float(row["volume"]),
-            "color": '#26a69a' if row['close'] >= row['open'] else '#ef5350'
-        })
-
+    candles, volumes = [], []
+    for _, r in df.iterrows():
+        candles.append({"time": int(r["time"]), "open": float(r["open"]), "high": float(r["high"]), "low": float(r["low"]), "close": float(r["close"])})
+        volumes.append({"time": int(r["time"]), "value": float(r["volume"]), "color": '#26a69a' if r['close'] >= r['open'] else '#ef5350'})
     chart_options = {
         "height": 500,
-        "layout": {
-            "background": {"type": 'solid', "color": '#131722'},
-            "textColor": '#d1d4dc',
-        },
-        "grid": {
-            "vertLines": {"color": 'rgba(42, 46, 57, 0)'},
-            "horzLines": {"color": 'rgba(42, 46, 57, 0.6)'},
-        },
+        "layout": {"background": {"type": 'solid', "color": '#131722'}, "textColor": '#d1d4dc'},
+        "grid": {"vertLines": {"color": 'rgba(42, 46, 57, 0)'}, "horzLines": {"color": 'rgba(42, 46, 57, 0.6)'}},
         "crosshair": {"mode": 1},
-        "priceScale": {
-            "borderColor": 'rgba(197, 203, 206, 0.8)',
-        },
-        "timeScale": {
-            "borderColor": 'rgba(197, 203, 206, 0.8)',
-            "timeVisible": True,
-            "secondsVisible": False,
-        },
+        "priceScale": {"borderColor": 'rgba(197, 203, 206, 0.8)'},
+        "timeScale": {"borderColor": 'rgba(197, 203, 206, 0.8)', "timeVisible": True, "secondsVisible": False},
     }
-
     series = [
-        {
-            "type": 'Candlestick',
-            "data": candles,
-            "options": {
-                "upColor": '#26a69a',
-                "downColor": '#ef5350',
-                "borderVisible": False,
-                "wickUpColor": '#26a69a',
-                "wickDownColor": '#ef5350',
-            }
-        },
-        {
-            "type": 'Histogram',
-            "data": volumes,
-            "options": {
-                "priceFormat": {"type": 'volume'},
-                "priceScaleId": "",
-            },
-            "priceScale": {
-                "scaleMargins": {"top": 0.8, "bottom": 0},
-            }
-        }
+        {"type": 'Candlestick', "data": candles, "options": {"upColor": '#26a69a', "downColor": '#ef5350', "borderVisible": False, "wickUpColor": '#26a69a', "wickDownColor": '#ef5350'}},
+        {"type": 'Histogram', "data": volumes, "options": {"priceFormat": {"type": 'volume'}, "priceScaleId": ""}, "priceScale": {"scaleMargins": {"top": 0.8, "bottom": 0}}}
     ]
+    renderLightweightCharts([{"chart": chart_options, "series": series}], 'chart')
 
-    renderLightweightCharts([
-        {
-            "chart": chart_options,
-            "series": series
-        }
-    ], 'btc_chart')
-
-# --- Ana Uygulama Mantığı ---
 try:
-    with st.spinner("Yahoo Finance'den veri çekiliyor..."):
-        df = fetch_ohlcv()
-
+    with st.spinner(f"{secili_sembol} verisi çekiliyor..."):
+        df = fetch_ohlcv(secili_sembol)
     if not df.empty:
         last_update = pd.to_datetime(df['time'].iloc[-1], unit='s').strftime('%Y-%m-%d %H:%M:%S')
-        st.write(f"Son güncelleme: **{last_update}** | Toplam mum: **{len(df)}**")
+        st.write(f"**{BIST_HISSELERI[secili_sembol]}** | Son güncelleme: **{last_update}** | Toplam mum: **{len(df)}**")
         draw_chart(df)
     else:
-        st.warning("Veri alınamadı. Lütfen daha sonra tekrar deneyin.")
-
+        st.warning("Veri alınamadı. Lütfen farklı bir sembol deneyin.")
 except Exception as e:
-    st.error(f"Veri çekilirken bir hata oluştu: {e}")
+    st.error(f"Veri çekilirken hata: {e}")
