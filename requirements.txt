@@ -1,4 +1,5 @@
 streamlit
-  ccxt
-  pandas
-  streamlit-lightweight-charts-pro
+ccxt
+pandas
+streamlit-lightweight-charts-pro
+lightweight-charts-pro
