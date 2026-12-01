@@ -3,3 +3,4 @@ ccxt
 pandas
 streamlit-lightweight-charts-pro
 lightweight-charts-pro
+git+https://github.com/nandkapadia/streamlit-lightweight-charts-pro.git@dev
